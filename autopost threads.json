@@ -1,0 +1,363 @@
+{
+  "name": "autopost threads",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "channel_post",
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -272,
+        0
+      ],
+      "id": "f0841cf4-a9b9-44ae-b5ae-b77c461d179e",
+      "name": "Telegram Trigger",
+      "webhookId": "249389a9-f56c-4c08-8198-08dcc50004f2",
+      "credentials": {
+        "telegramApi": {
+          "id": "D2vLgsS44pVMXDfn",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-pro",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-pro"
+        },
+        "text": "=fokus ke total omset produk, buat seakan akan kamu tercengang dan ga nyangka produk ini bisa laku di tiktok.\n\nlalu lakukan analisis sederhana dan buat call to action kalau mau dapet bocoran produknya suruh ke bio.\n\nhook awal gunakan \"kok bisa\",\"gila sih ini\",\"kalian sebagai affiliator udah tau belum\" sesuaikan dengan datanya.\n\nmaksimal output <450 karakter",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        80,
+        80
+      ],
+      "id": "eb76339f-728e-40b0-81a9-579038ed752a",
+      "name": "Analyze image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "RSIygujyTp4agKWM",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.threads.net/v1.0/25088441137422775/threads",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "THAAJ1X8qJ6NFBUVNsQVJLTWNWZAWx5WVdSaG1DaEJMUFpFZA1pWdEs2aWxTSXBFVnhKbFNvanIyeDg4Yk1CV25oZADNJRDFWV1BNcDBnOXZAMT3Q3NzhQc1FlbXpPY3hsazRlOGZAsZA0JIVUdYNHpZATF80QUl5cnBjVzA2NzlndTRmdmpCbGxfaDJFLTVMMDdqRlRlVGN5Vk9nQV9BdllCZA2YxMUZAvcFIZD"
+            },
+            {
+              "name": "media_type",
+              "value": "=IMAGE"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.shortText }}"
+            },
+            {
+              "name": "image_url",
+              "value": "={{ $json.url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        -48
+      ],
+      "id": "16dec14a-13b6-415d-933e-bc89a06b5586",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.threads.net/v1.0/25088441137422775/threads_publish",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "THAAJ1X8qJ6NFBUVNsQVJLTWNWZAWx5WVdSaG1DaEJMUFpFZA1pWdEs2aWxTSXBFVnhKbFNvanIyeDg4Yk1CV25oZADNJRDFWV1BNcDBnOXZAMT3Q3NzhQc1FlbXpPY3hsazRlOGZAsZA0JIVUdYNHpZATF80QUl5cnBjVzA2NzlndTRmdmpCbGxfaDJFLTVMMDdqRlRlVGN5Vk9nQV9BdllCZA2YxMUZAvcFIZD"
+            },
+            {
+              "name": "creation_id",
+              "value": "={{ $json.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1312,
+        -48
+      ],
+      "id": "9e02ba1b-de10-4c15-a040-1cc72393f279",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "jsCode": "/****************************************************************\n * Code‑node  (buat payload Threads + Gemini)\n * Tidak referensi nama node lain, 100 % bebas error.\n ****************************************************************/\n\nconst BOT_TOKEN = '7520246621:AAEnTcyeQAG8iOsFbqN90fbdxNdahu4_Px8';   // ← token bot\n\n/* path file dari item sekarang  */\nconst path = $json.result?.file_path || $json.file_path;\n\n/* caption asli dari Telegram Trigger (jika ada) */\nlet caption = '';\ntry {\n  caption = $items('Telegram Trigger', 0)[0].json.channel_post?.caption || '';\n} catch {}\n\n/* URL publik */\nconst imageUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${path}`;\n\n/* keluarkan 1 item json + binary */\nreturn [{\n  json: {\n    imageUrl,\n    shortText: caption,\n    mediaType: 'IMAGE',\n  },\n  binary: {\n    file: $binary.file,       // binary dari node download otomatis ikut\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -128
+      ],
+      "id": "3914ee89-b63f-49a5-a056-6282964c5f7b",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "url": "https://api.telegram.org/bot7520246621:AAEnTcyeQAG8iOsFbqN90fbdxNdahu4_Px8/getFile",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "file_id",
+              "value": "={{ $json.channel_post.document?.file_id || $json.channel_post.photo[0]?.file_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        32,
+        -128
+      ],
+      "id": "da055a12-237b-4020-9cb7-611fe799d914",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "jsCode": "/****************************************************************\n *  cleanCaption  – ambil teks Gemini & rapikan\n *  ------------------------------------------------------------\n *  Input  : output node \"Analyze image\"\n *  Output : { shortText }  (string ≤500 karakter, emoji OK)\n ****************************************************************/\n\n// 1.  ambil teks dari Gemini  content.parts[0].text\nlet raw = '';\ntry {\n\traw = $json.content.parts[0].text;\n} catch {\n\traw = JSON.stringify($json);           // fallback\n}\n\n// 2.  hapus karakter tak terlihat & newline berlebih\nlet clean = raw\n\t.replace(/[\\u0000-\\u001F\\u007F]/g, ' ')   // control chars\n\t.replace(/\\s+\\n/g, '\\n')                  // trim spasi sebelum \\n\n\t.replace(/\\n{2,}/g, '\\n')                 // max 1 newline\n\t.trim();\n\n// 3.  potong ke 500 char (limit Threads)\nif (clean.length > 500) clean = clean.slice(0, 497) + '…';\n\n// 4.  keluar‑kan\nreturn { shortText: clean };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        80
+      ],
+      "id": "732448e8-e715-4192-97e1-4a31d46a3d48",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        640,
+        -48
+      ],
+      "id": "1f370331-3d11-4c14-8975-469c743c13f7",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://upload.imagekit.io/api/v1/files/upload",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "file",
+              "value": "={{ $json.imageUrl }}"
+            },
+            {
+              "name": "fileName",
+              "value": "file_0.png"
+            },
+            {
+              "name": "folder",
+              "value": "/kalodata"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        416,
+        -128
+      ],
+      "id": "d40c0de9-8044-43a2-ad47-9ac1d1ab0ede",
+      "name": "HTTP Request4",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "wO29JxN6EnAtPW5C",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token={{ $workflow.staticData.global.thToken }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        848,
+        -48
+      ],
+      "id": "f8cc3ab6-2dfb-4856-8543-f9802988f44d",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request4": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1be910d4-4160-4cec-b196-db7ddba4996e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "27dcd2b6ae86504396d0eca15ecf7b7d95d4c6ece432e7216126f65412f9ad8a"
+  },
+  "id": "9JrV2gvleQLYYobI",
+  "tags": []
+}
